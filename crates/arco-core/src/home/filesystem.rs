@@ -110,9 +110,8 @@ pub(super) fn private_dir(path: &Path) -> io::Result<()> {
 }
 
 /// Closes Arco's own folder to others. Some folders in it hold programs that have to stay
-/// executable: the accounts of added agents with their hooks and plugins, quick chats, the speech
-/// engine and worktrees. Only these folders themselves are closed, and what is in them stays as it
-/// is.
+/// executable: added agents' hooks and plugins, managed Codex installs, quick chats, the speech
+/// engine and worktrees. Restrict these folders themselves and preserve the modes inside them.
 #[cfg(unix)]
 pub(super) fn tighten_home(root: &Path) -> io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
@@ -121,7 +120,8 @@ pub(super) fn tighten_home(root: &Path) -> io::Result<()> {
     for entry in fs::read_dir(root)? {
         let entry = entry?;
         let name = entry.file_name();
-        let programs = ["agents", "scratch", "voice", "worktrees"].map(std::ffi::OsStr::new);
+        let programs =
+            ["agents", "codex-cli", "scratch", "voice", "worktrees"].map(std::ffi::OsStr::new);
         if programs.contains(&name.as_os_str()) && entry.file_type()?.is_dir() {
             fs::set_permissions(entry.path(), fs::Permissions::from_mode(0o700))?;
         } else {

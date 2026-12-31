@@ -183,3 +183,28 @@ fn programs_in_the_home_stay_executable_when_arco_starts_again() {
     }
     assert_eq!(mode(&log), 0o600);
 }
+
+#[cfg(all(test, unix, feature = "codex"))]
+#[test]
+fn managed_codex_remains_discoverable_after_restart() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let parent = tempfile::tempdir().unwrap();
+    let root = parent.path().join(".arco");
+    let home = Home::open(root.clone(), parent.path().into()).unwrap();
+    let installs = root.join("codex-cli");
+    let bin = installs.join("0.180.0/bin");
+    fs::create_dir_all(&bin).unwrap();
+    fs::set_permissions(&installs, fs::Permissions::from_mode(0o755)).unwrap();
+    let codex = bin.join("codex");
+    fs::write(&codex, "#!/bin/sh\nexit 0\n").unwrap();
+    fs::set_permissions(&codex, fs::Permissions::from_mode(0o700)).unwrap();
+    drop(home);
+
+    let _again = Home::open(root, parent.path().into()).unwrap();
+    assert_eq!(
+        fs::metadata(installs).unwrap().permissions().mode() & 0o777,
+        0o700
+    );
+    assert_eq!(arco_agent_codex::resolve_binary(Some(&codex)), Some(codex));
+}
